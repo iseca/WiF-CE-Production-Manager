@@ -56,7 +56,7 @@ table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
 .grid th,.grid td{padding:0;border:0 solid var(--rule);border-width:0 1px 1px 0}
 .grid thead th{position:sticky;z-index:3;height:24px;background:var(--khaki-dark);font:700 14px var(--display)}
 .grid thead tr:nth-child(1) th{top:0;border-top-width:1px}
-.grid thead tr:nth-child(2) th{top:25px;background:var(--khaki);height:23px;font-size:13px}
+.grid thead tr:nth-child(2) th{top:23px;background:var(--khaki);height:23px;font-size:13px}
 .grid .name{position:sticky;left:0;z-index:2;background:var(--khaki);border-left-width:1px}
 .grid thead th.name{z-index:4;background:var(--khaki-dark);top:0}
 .name button{display:flex;align-items:center;justify-content:space-between;gap:6px;width:204px;height:100%;min-height:var(--ch);padding:0 7px;border:0;background:none;text-align:left;font-size:13px;font-weight:400;line-height:1.15}
@@ -65,7 +65,8 @@ table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
 .name.major button{font-weight:700}
 .grid .end{border-right:2px solid var(--ink)}
 .grid tr.last>td,.grid .name{border-bottom-color:var(--ink)}
-.cell{display:flex;align-items:center;justify-content:center;position:relative;width:var(--cw);height:var(--ch);padding:0;border:0;border-radius:0;background:var(--blank)}
+.grid td{height:1px}
+.cell{display:flex;align-items:center;justify-content:center;position:relative;width:var(--cw);height:100%;min-height:var(--ch);padding:0;border:0;border-radius:0;background:var(--blank)}
 .cell.p{background:var(--print)} .cell.b{background:var(--buy)} .cell.o{background:var(--opt)}
 .cell:focus-visible{outline-offset:-2px;z-index:1}
 .cell .flag{width:calc(var(--cw) - 6px);height:calc(var(--ch) - 7px)}
