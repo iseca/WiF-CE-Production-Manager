@@ -83,6 +83,11 @@ table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
 .row b,.row output{font-weight:700;font-variant-numeric:tabular-nums}
 .row.in,.lend{background:var(--t);color:#14140f}
 .row input,.lend input{width:58px;height:20px;border:1px solid rgba(0,0,0,.55);border-radius:2px;background:#fffefa;color:#14140f;text-align:right;padding:0 4px;font-variant-numeric:tabular-nums}
+.step{display:flex;flex:none}
+.step button{width:22px;height:20px;padding:0;border:1px solid rgba(0,0,0,.55);background:#e9e5d3;color:#14140f;font-weight:700;line-height:1}
+.step button:hover{background:#cfc9ad}
+.row .step input{width:40px;border-width:1px 0;border-radius:0;text-align:center;padding:0;appearance:textfield;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button{display:none}
 .card h3{margin:0;padding:3px 8px;background:var(--c);color:var(--ci);font:700 13px var(--font);border-top:1px solid var(--ink)}
 .lend{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:6px 8px}
 .lend label{display:flex;align-items:center;gap:6px;min-width:0}
@@ -133,7 +138,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 }
 @media (pointer:coarse){
   :root{--cw:40px;--ch:36px}
-  .row input,.lend input{height:36px;font-size:16px}.row{min-height:30px}.row input{width:76px}
+  .row input,.lend input{height:36px;font-size:16px}.row{min-height:30px}.row input{width:76px}.step button{width:40px;height:36px}.row .step input{width:56px}
   #menu button{height:42px}#menu kbd{display:none}.btn{height:40px}
 }
 </style>
@@ -194,7 +199,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 
 <script>
 {
-const VERSION='0.3.1', KEY='wif-production-manager';
+const VERSION='0.4.0', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
 // Order matches the workbook's drop-down list, with Vichy France (not in the workbook) after France. c/ci = header colour and its text, t = input tint.
@@ -308,13 +313,14 @@ COUNTRIES.forEach(([name,first,rows],k)=>rows.forEach((s,j)=>{
 
 /* ---------- State ---------- */
 const blank=()=>({v:1,cells:{},power:Object.fromEntries(POWERS.map(p=>[p.id,{saved:0,factor:p.factor,lend:{}}])),mirror:false});
+const quarter=x=>Math.max(0,Math.round(x*4)/4);   // production multiples go up in steps of 0.25
 const num=(x,d)=>{const n=x===''||x==null?NaN:Number(x);return Number.isFinite(n)?n:d};
 function clean(o){            // accept only what the sheet can hold
   if(!o||typeof o!=='object'||o.v!==1||typeof o.cells!=='object'||!o.cells)throw new Error('not a sheet');
   const s=blank();
   for(const a in BOX)if(IDS.includes(o.cells[a]))s.cells[a]=o.cells[a];
   for(const p of IDS){const q=o.power?.[p]||{};
-    s.power[p].saved=num(q.saved,0);s.power[p].factor=num(q.factor,P[p].factor);
+    s.power[p].saved=num(q.saved,0);s.power[p].factor=quarter(num(q.factor,P[p].factor));
     for(const z of IDS)if(z!==p){const n=num(q.lend?.[z],0);if(n)s.power[p].lend[z]=n}}
   s.mirror=!!o.mirror;
   return s;
@@ -356,9 +362,10 @@ COUNTRIES.map(([name,first,rows],k)=>rows.map((s,j)=>`<tr class="${j===rows.leng
 const CELL={};document.querySelectorAll('.cell').forEach(b=>CELL[b.dataset.a]=b);
 CELL.B7.tabIndex=0;
 
-const ROWS=[['basic','Resources'],['oil','Oil'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Construction points'],['factor','Production factor',.05],['bp','Produced BP']];
+const ROWS=[['basic','Resources'],['oil','Oil'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Construction points'],['factor','Production factor',.25],['bp','Produced BP']];
 $('cards').innerHTML=POWERS.map(p=>`<article class="card" data-p="${p.id}" style="--c:${p.c};--ci:${p.ci};--t:${p.t}"><h2>${flag(p.id)}${p.name}</h2>`+
- ROWS.map(([k,l,st])=>st?`<label class="row in">${l}<input id="${p.id}-${k}" data-k="${k}" type="number" min="0" step="${st}" inputmode="decimal"></label>`
+ ROWS.map(([k,l,st])=>k==='factor'?`<div class="row in"><label for="${p.id}-factor">${l}</label><span class="step"><button data-step="-1" aria-label="Lower ${p.name} production factor">−</button><input id="${p.id}-factor" data-k="factor" type="number" min="0" step="${st}" inputmode="decimal"><button data-step="1" aria-label="Raise ${p.name} production factor">+</button></span></div>`
+   :st?`<label class="row in">${l}<input id="${p.id}-${k}" data-k="${k}" type="number" min="0" step="${st}" inputmode="decimal"></label>`
    :`<div class="row"><span data-l="${k}">${l}</span><output data-o="${k}"></output></div>`).join('')+
  `<p class="bad" hidden>Saved oil is more than the oil controlled.</p><h3>Lent (−) or received (+)</h3><div class="lend">`+
  POWERS.filter(z=>z!==p).map(z=>`<label title="${z.name}">${flag(z.id)}<input id="${p.id}-lend-${z.id}" data-z="${z.id}" type="number" step="1" aria-label="Build points from ${z.name}"></label>`).join('')+
@@ -478,7 +485,15 @@ $('cards').addEventListener('input',e=>{
   },i.id);
   paintInputs(i);paintSums();
 });
-$('cards').addEventListener('change',()=>{lastEdit='';paintInputs()});
+$('cards').addEventListener('change',e=>{
+  if(e.target.dataset.k==='factor'){const q=S.power[e.target.closest('.card').dataset.p];q.factor=quarter(q.factor);store();paintSums()}
+  lastEdit='';paintInputs();
+});
+$('cards').addEventListener('click',e=>{
+  const b=e.target.closest('[data-step]');if(!b)return;
+  const q=S.power[b.closest('.card').dataset.p],v=quarter(q.factor+b.dataset.step*.25);
+  if(v!==q.factor){change(()=>q.factor=v);paintInputs();paintSums()}
+});
 $('mirror').addEventListener('change',e=>{change(()=>S.mirror=e.target.checked);paintSums()});
 
 /* ---------- Header ---------- */
