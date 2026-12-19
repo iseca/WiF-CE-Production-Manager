@@ -6,4 +6,4 @@ Open `index.html` in any modern browser. It is one self-contained file: no insta
 
 The sheet is saved in the browser as you work. Use **Save or load** to back it up or move it to another computer.
 
-Box addresses (`B7` to `AF76`) and all sums match the original `Production_Manager.xlsx` workbook.
+Box addresses (`B7` to `AF76`) and all sums match the original `Production_Manager.xlsx` workbook, except that China & Hainan has 11 basic resources (the workbook's extra box, B21, is removed).
