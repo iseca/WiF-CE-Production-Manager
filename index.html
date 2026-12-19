@@ -65,7 +65,7 @@ table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
 .name.major button{font-weight:700}
 .grid .end{border-right:2px solid var(--ink)}
 .grid tr.last>td,.grid .name{border-bottom-color:var(--ink)}
-.grid td{height:1px}
+.grid td{height:1px;width:calc(var(--cw) + 1px);min-width:calc(var(--cw) + 1px);background:var(--blank)}
 .cell{display:flex;align-items:center;justify-content:center;position:relative;width:var(--cw);height:100%;min-height:var(--ch);padding:0;border:0;border-radius:0;background:var(--blank)}
 .cell.p{background:var(--print)} .cell.b{background:var(--buy)} .cell.o{background:var(--opt)}
 .cell:focus-visible{outline-offset:-2px;z-index:1}
@@ -182,7 +182,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
   <h2>How it works</h2>
   <p>Give a resource or oil box to a major power if it controls it and can ship it to a working factory it controls. Give a factory box to the power that controls it.</p>
   <ul>
-    <li>Click a box and pick a flag. Every box takes a flag, including blank ones, so you can add facilities you build.</li>
+    <li>Click a box and pick a flag. Only the coloured boxes take a flag. Record facilities you build in the Added Facilities rows at the bottom.</li>
     <li>Click a country name to give all its map-printed facilities to one power.</li>
     <li>Shift-click a box to repeat the last flag you picked.</li>
     <li>On the keyboard, move with the arrow keys, press 1 to 8 for a power, and Delete to empty a box.</li>
@@ -194,7 +194,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 
 <script>
 {
-const VERSION='0.1.0', KEY='wif-production-manager';
+const VERSION='0.2.0', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
 // Order matches the workbook's drop-down list. c/ci = header colour and its text, t = input tint.
@@ -295,10 +295,12 @@ const flag=id=>`<span class="flag f${id}"></span>`;
 
 /* ---------- Boxes: addressed like the workbook (B7 to AF76) ---------- */
 const colName=i=>{i+=2;return i>26?'A'+String.fromCharCode(38+i):String.fromCharCode(64+i)};
+// Only coloured boxes can be set, plus the Added Facilities rows, which are all white but exist to be filled in.
+const ADDED='Added Facilities', live=(kind,name)=>kind!=='.'||name===ADDED;
 const BOX={};               // address -> {group, kind, row, col, country}
 COUNTRIES.forEach(([name,first,rows],k)=>rows.forEach((s,j)=>{
   let c=0;
-  for(const [g,,n] of GROUPS)for(let i=0;i<n;i++,c++)BOX[colName(c)+(first+j)]={group:g,kind:s[c],row:first+j,col:c,country:k};
+  for(const [g,,n] of GROUPS)for(let i=0;i<n;i++,c++)if(live(s[c],name))BOX[colName(c)+(first+j)]={group:g,kind:s[c],row:first+j,col:c,country:k};
 }));
 
 /* ---------- State ---------- */
@@ -347,7 +349,7 @@ $('grid').innerHTML=`<thead><tr><th class="name" rowspan="2" scope="col">Country
 <tr>${GROUPS.map(g=>`<th class="end" colspan="${g[2]}">${g[1]}</th>`).join('')}</tr></thead><tbody>`+
 COUNTRIES.map(([name,first,rows],k)=>rows.map((s,j)=>`<tr class="${j===rows.length-1?'last':''}">`+
   (j?'':`<th scope="rowgroup" class="name${MAJORS.has(name)?' major':''}" rowspan="${rows.length}"><button data-country="${k}" aria-haspopup="menu">${esc(name)}</button></th>`)+
-  [...s].map((t,c)=>`<td${ends.has(c)?' class="end"':''}><button class="cell ${t==='.'?'':t}" tabindex="-1" aria-haspopup="menu" data-a="${colName(c)+(first+j)}"></button></td>`).join('')+'</tr>').join('')).join('')+'</tbody>';
+  [...s].map((t,c)=>`<td${ends.has(c)?' class="end"':''}>${live(t,name)?`<button class="cell ${t==='.'?'':t}" tabindex="-1" aria-haspopup="menu" data-a="${colName(c)+(first+j)}"></button>`:''}</td>`).join('')+'</tr>').join('')).join('')+'</tbody>';
 const CELL={};document.querySelectorAll('.cell').forEach(b=>CELL[b.dataset.a]=b);
 CELL.B7.tabIndex=0;
 
@@ -360,7 +362,7 @@ $('cards').innerHTML=POWERS.map(p=>`<article class="card" data-p="${p.id}" style
  `</div><div class="sum">Total build points<output data-o="total"></output></div></article>`).join('');
 
 /* ---------- Paint ---------- */
-const KIND={p:'printed on the map',b:'counter to buy',o:'optional counter',".":'blank'};
+const KIND={p:'printed on the map',b:'counter to buy',o:'optional counter',".":'added facility'};
 const GNAME={basic:'resource',oil:'oil',red:'red factory',blue:'blue factory'};
 function paintCell(a){
   const b=CELL[a],x=BOX[a],id=S.cells[a]||'';
@@ -456,7 +458,10 @@ $('grid').addEventListener('keydown',e=>{
   const v=keyPower(e);
   if(v!==undefined){e.preventDefault();if(v)last=v;setCell(b.dataset.a,v);return}
   const d={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
-  if(d){const x=BOX[b.dataset.a],a=x.col+d[1]<0?'':colName(x.col+d[1])+(x.row+d[0]);if(BOX[a])focusCell(a);e.preventDefault()}
+  if(d){ // move to the next box that can be set, skipping the white ones
+    let {row,col}=BOX[b.dataset.a];e.preventDefault();
+    while((row+=d[0])>=7&&row<=76&&(col+=d[1])>=0&&col<31){const a=colName(col)+row;if(BOX[a]){focusCell(a);break}}
+  }
 });
 
 /* ---------- Production fields ---------- */
