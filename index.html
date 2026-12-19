@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>WiF Production Manager</title>
-<meta name="claude:search" content="A resource, oil and factory tracker for World in Flames Collector's Edition. Pick a controlling major power for each box from a drop-down of flags, and the app works out construction points and build points for the eight major powers and Vichy France. Looks like a khaki wartime ledger with a flag grid. Also called a production sheet or build point calculator.">
+<meta name="claude:search" content="A resource, oil and factory tracker for World in Flames Collector's Edition. Pick a controlling major power for each box from a drop-down of flags, and the app works out production points and build points for the eight major powers and Vichy France. Looks like a khaki wartime ledger with a flag grid. Also called a production sheet or build point calculator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{
@@ -222,13 +222,13 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
     <li>Click a flag at the top to highlight everything that power controls.</li>
   </ul>
   <p>When a power lends a resource or oil, leave its flag on the box and enter the loan in the production sheet: minus for lent, plus for received. If you change the flag as well, it counts twice.</p>
-  <p>Construction points are resources plus oil for build, including anything lent or received, up to the number of factories. Multiplied by the production factor and rounded, they give produced build points.</p>
+  <p>Production points are resources plus oil for build, including anything lent or received, up to the number of factories. Multiplied by the production factor and rounded, they give produced build points.</p>
   <div class="tools"><button class="btn" data-close>Close</button></div>
 </dialog>
 
 <script>
 {
-const VERSION='0.6.0', KEY='wif-production-manager';
+const VERSION='0.6.1', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
 // Order matches the workbook's drop-down list, with Vichy France (not in the workbook) after France. c/ci = header colour and its text, t = input tint.
@@ -397,7 +397,7 @@ COUNTRIES.map(([name,first,rows],k)=>rows.map((s,j)=>`<tr class="${j===rows.leng
 const CELL={};document.querySelectorAll('.cell').forEach(b=>CELL[b.dataset.a]=b);
 CELL.B7.tabIndex=0;
 
-const ROWS=[['resources','Resources'],['oilAll','Oil'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Construction points'],['factor','Production factor',.25],['bp','Produced BP']];
+const ROWS=[['resources','Resources'],['oilAll','Oil'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Production points'],['factor','Production factor',.25],['bp','Produced BP']];
 $('cards').innerHTML=POWERS.map(p=>`<article class="card" data-p="${p.id}" style="--c:${p.c};--ci:${p.ci};--t:${p.t}"><h2>${flag(p.id)}${p.name}</h2>`+
  ROWS.map(([k,l,st])=>k==='factor'?`<div class="row in"><label for="${p.id}-factor">${l}</label><span class="step"><button data-step="-1" aria-label="Lower ${p.name} production factor">−</button><input id="${p.id}-factor" data-k="factor" type="number" min="0" step="${st}" inputmode="decimal"><button data-step="1" aria-label="Raise ${p.name} production factor">+</button></span></div>`
    :st?`<label class="row in">${l}<input id="${p.id}-${k}" data-k="${k}" type="number" min="0" step="${st}" inputmode="decimal"></label>`

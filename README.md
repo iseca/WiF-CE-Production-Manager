@@ -8,4 +8,4 @@ The sheet is saved in the browser as you work. Use **Save or load** to back it u
 
 Below the production sheets, the app compares Axis and Allied build points. Vichy France can count with either side or neither.
 
-Box addresses (`B7` to `AF76`) and all sums match the original `Production_Manager.xlsx` workbook, except that China & Hainan has 11 basic resources (workbook box B21 removed) and the USSR has 20 printed ones (K70 and L70 removed). Vichy France (`VF`) is an addition; the workbook has no sheet for it. Lent and received resources and oil are also additions; they adjust Resources and Oil before construction points are worked out.
+Box addresses (`B7` to `AF76`) and all sums match the original `Production_Manager.xlsx` workbook (where production points are labelled "Construction Points"), except that China & Hainan has 11 basic resources (workbook box B21 removed) and the USSR has 20 printed ones (K70 and L70 removed). Vichy France (`VF`) is an addition; the workbook has no sheet for it. Lent and received resources and oil are also additions; they adjust Resources and Oil before production points are worked out.
