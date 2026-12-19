@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>WiF Production Manager</title>
-<meta name="claude:search" content="A resource, oil and factory tracker for World in Flames Collector's Edition. Pick a controlling major power for each box from a drop-down of flags, and the app works out construction points and build points for all eight powers. Looks like a khaki wartime ledger with a flag grid. Also called a production sheet or build point calculator.">
+<meta name="claude:search" content="A resource, oil and factory tracker for World in Flames Collector's Edition. Pick a controlling major power for each box from a drop-down of flags, and the app works out construction points and build points for the eight major powers and Vichy France. Looks like a khaki wartime ledger with a flag grid. Also called a production sheet or build point calculator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{
@@ -124,7 +124,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 }
 @media (max-width:640px){
   header{padding:8px 10px;gap:7px}
-  .totals{display:grid;grid-template-columns:repeat(4,1fr);flex-basis:100%}.totals button{max-width:none}
+  .totals{display:grid;grid-template-columns:repeat(5,1fr);flex-basis:100%}.totals button{max-width:none}
   .key{padding:6px 10px;font-size:12px;gap:3px 12px}
   table.grid{margin-left:0}
   .name button{width:122px;font-size:12px;padding:0 5px}
@@ -185,7 +185,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
     <li>Click a box and pick a flag. Only the coloured boxes take a flag. Record facilities you build in the Added Facilities rows at the bottom.</li>
     <li>Click a country name to give all its map-printed facilities to one power.</li>
     <li>Shift-click a box to repeat the last flag you picked.</li>
-    <li>On the keyboard, move with the arrow keys, press 1 to 8 for a power, and Delete to empty a box.</li>
+    <li>On the keyboard, move with the arrow keys, press 1 to 9 for a power, and Delete to empty a box.</li>
     <li>Click a flag at the top to highlight everything that power controls.</li>
   </ul>
   <p>Construction points are resources plus oil for build, up to the number of factories. Multiplied by the production factor and rounded, they give produced build points.</p>
@@ -194,14 +194,15 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 
 <script>
 {
-const VERSION='0.2.1', KEY='wif-production-manager';
+const VERSION='0.3.0', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
-// Order matches the workbook's drop-down list. c/ci = header colour and its text, t = input tint.
+// Order matches the workbook's drop-down list, with Vichy France (not in the workbook) after France. c/ci = header colour and its text, t = input tint.
 const POWERS=[
  {id:'CH',name:'China',        c:'#ffe81a',ci:'#14140f',t:'#fff59a',factor:.25},
  {id:'CW',name:'Commonwealth', c:'#8a5a2b',ci:'#fff',   t:'#d9b25a',factor:.25},
  {id:'FR',name:'France',       c:'#5b9fe0',ci:'#14140f',t:'#a6c9ec',factor:.5},
+ {id:'VF',name:'Vichy France', c:'#34538c',ci:'#fff',   t:'#b3c3e3',factor:.5},
  {id:'GE',name:'Germany',      c:'#666363',ci:'#fff',   t:'#b9b5b5',factor:.25},
  {id:'IT',name:'Italy',        c:'#c3ec3a',ci:'#14140f',t:'#d6f5a0',factor:.25},
  {id:'JP',name:'Japan',        c:'#d3202a',ci:'#fff',   t:'#ffa5a5',factor:.25},
@@ -283,6 +284,8 @@ const FLAGS={
  CH:r(0,0,30,20,'#d7000f')+r(0,0,15,10,'#00209f')+`<g fill="#fff">${rays}</g><circle cx="7.5" cy="5" r="2.5" fill="#00209f"/><circle cx="7.5" cy="5" r="2.1" fill="#fff"/>`,
  CW:r(0,0,30,20,'#012169')+`<path d="M0 0 30 20M30 0 0 20" stroke="#fff" stroke-width="4"/><path d="M0 0 30 20M30 0 0 20" stroke="#c8102e" stroke-width="1.5"/><path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="6.4"/><path d="M15 0V20M0 10H30" stroke="#c8102e" stroke-width="3.8"/>`,
  FR:r(0,0,10,20,'#0b2a8f')+r(10,0,10,20,'#fff')+r(20,0,10,20,'#e1000f'),
+ // Tricolour with the francisque, the badge that marked the Vichy state
+ VF:r(0,0,10,20,'#0b2a8f')+r(10,0,10,20,'#fff')+r(20,0,10,20,'#e1000f')+'<path d="M15 3.2V17.6" stroke="#5a3a10" stroke-width="1.7"/><path d="M14.4 5.6Q12.6 5.6 11 4Q10.1 7.6 11 11.2Q12.6 9.6 14.4 9.6Z" fill="#0b2a8f"/><path d="M15.6 5.6Q17.4 5.6 19 4Q19.9 7.6 19 11.2Q17.4 9.6 15.6 9.6Z" fill="#e1000f"/><path d="M15 2V4.2M15 16.2V18.4" stroke="#d9a400" stroke-width="2.4"/>',
  GE:r(0,0,30,7,'#000')+r(0,6.67,30,6.67,'#fff')+r(0,13.33,30,6.67,'#d4000f'),
  IT:r(0,0,10,20,'#00843d')+r(10,0,10,20,'#fff')+r(20,0,10,20,'#ce2b37')+`<path d="M11.2 5.5H18.8V10.5Q18.8 14 15 15.6 11.2 14 11.2 10.5Z" fill="#ce2b37" stroke="#1746a2" stroke-width="1"/><path d="M15 6V15M11.7 9.6H18.3" stroke="#fff" stroke-width="1.8"/>`,
  JP:r(0,0,30,20,'#fff')+'<circle cx="15" cy="10" r="6" fill="#bc002d"/>',
@@ -430,7 +433,7 @@ function setCountry(k,id){
 function choose(id){if(id)last=id;const t=target;closeMenu(true);t.a?setCell(t.a,id):setCountry(t.k,id)}
 const keyPower=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  if(/^[1-8]$/.test(e.key))return IDS[e.key-1];
+  if(/^[1-9]$/.test(e.key))return IDS[e.key-1];
   if(e.key==='Delete'||e.key==='Backspace')return '';
 };
 menu.addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(b.dataset.v)});
