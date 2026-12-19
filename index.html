@@ -100,6 +100,24 @@ table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
 .opts{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-size:13px}
 .opts input{margin:2px 0 0;width:16px;height:16px}
 
+/* Axis and Allies */
+.sides{max-width:1120px;margin-top:12px;border:2px solid var(--ink);background:var(--blank);padding:10px 12px 12px}
+.sides h2{margin:0;font:700 18px/1.2 var(--display)}
+#lead{margin:2px 0 10px;font-size:14px}
+.side{display:grid;grid-template-columns:58px minmax(0,1fr) 58px;align-items:center;gap:3px 10px;margin-bottom:10px}
+.side h3{margin:0;font:700 15px var(--display)}
+.side output{font:700 24px/1 var(--display);min-width:1.6em;text-align:right}
+.bar{display:flex;height:24px;border-left:2px solid var(--ink)}
+.bar i{flex:none;background:var(--c);border-right:2px solid var(--blank)}
+.bar i:last-child{border-radius:0 4px 4px 0}
+.side ul{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;font-size:13px}
+.side li,.vichy{display:flex;align-items:center;gap:6px}
+.side li b{font-variant-numeric:tabular-nums}
+.side .flag{width:24px;height:16px}
+.side .sw{width:8px;height:16px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.vichy{flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:9px;font-size:13px}
+.vichy select{height:28px;font:inherit;color:inherit;background:var(--khaki);border:1px solid var(--rule);border-radius:3px;padding:0 4px}
+
 /* drop-down */
 #menu{position:fixed;z-index:20;width:214px;padding:4px;background:var(--blank);border:2px solid var(--ink);box-shadow:3px 4px 0 rgba(0,0,0,.28);max-height:calc(100dvh - 12px);overflow:auto}
 #menu p{margin:2px 6px 5px;font-size:12px;color:var(--soft)}
@@ -136,11 +154,12 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
   .name button{width:122px;font-size:12px;padding:0 5px}
   .cards{grid-template-columns:minmax(0,1fr)}
   .btn{padding:0 8px;font-size:13px}
+  .side{grid-template-columns:48px minmax(0,1fr) 50px}.side ul{grid-column:1/-1}
 }
 @media (pointer:coarse){
   :root{--cw:40px;--ch:36px}
   .row input,.lend input{height:36px;font-size:16px}.row{min-height:30px}.row input{width:76px}.step button{width:40px;height:36px}.row .step input{width:56px}
-  #menu button{height:42px}#menu kbd{display:none}.btn{height:40px}
+  #menu button{height:42px}#menu kbd{display:none}.btn{height:40px}.vichy select{height:40px;font-size:16px}
 }
 </style>
 </head>
@@ -168,6 +187,14 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
   <section id="production" aria-label="Production by major power">
     <label class="opts"><input type="checkbox" id="mirror"><span>Enter lent resources, oil and build points for both powers at once (5 in one sheet puts −5 in the other)</span></label>
     <div class="cards" id="cards"></div>
+    <section class="sides" aria-labelledby="sidesh">
+      <h2 id="sidesh">Axis and Allied build points</h2>
+      <p id="lead" aria-live="polite"></p>
+      <div id="sides"></div>
+      <div class="vichy"><label for="vichy">Count Vichy France with</label>
+        <select id="vichy"><option value="">neither side</option><option value="axis">the Axis</option><option value="allies">the Allies</option></select>
+        <span id="left"></span></div>
+    </section>
   </section>
 </main>
 <div id="menu" role="menu" hidden></div>
@@ -201,7 +228,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 
 <script>
 {
-const VERSION='0.5.0', KEY='wif-production-manager';
+const VERSION='0.6.0', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
 // Order matches the workbook's drop-down list, with Vichy France (not in the workbook) after France. c/ci = header colour and its text, t = input tint.
@@ -281,6 +308,7 @@ const COUNTRIES=[
   ["Yugoslavia", 74, ["pp..............pp............."]],
   ["Added Facilities", 75, ["...............................", "..............................."]]
 ];
+const SIDES=[['axis','Axis',['GE','IT','JP']],['allies','Allies',['CH','CW','FR','US','RU']]];   // Vichy France joins by choice
 const MAJORS=new Set(['China & Hainan','France','Germany','Italy & Sardinia','Japan','United Kingdom','USA','USSR']);
 
 /* ---------- Flags (period flags, drawn for small sizes, 30 x 20) ---------- */
@@ -316,7 +344,7 @@ COUNTRIES.forEach(([name,first,rows],k)=>rows.forEach((s,j)=>{
 /* ---------- State ---------- */
 // Lent (-) or received (+), per other power. 'lend' is build points; the name predates the other two and is kept so old saves load.
 const LENDS=[['lendBasic','Res.','Resources'],['lendOil','Oil','Oil'],['lend','BP','Build points']];
-const blank=()=>({v:1,cells:{},power:Object.fromEntries(POWERS.map(p=>[p.id,{saved:0,factor:p.factor,lendBasic:{},lendOil:{},lend:{}}])),mirror:false});
+const blank=()=>({v:1,cells:{},power:Object.fromEntries(POWERS.map(p=>[p.id,{saved:0,factor:p.factor,lendBasic:{},lendOil:{},lend:{}}])),mirror:false,vichy:''});
 const quarter=x=>Math.max(0,Math.round(x*4)/4);   // production multiples go up in steps of 0.25
 const num=(x,d)=>{const n=x===''||x==null?NaN:Number(x);return Number.isFinite(n)?n:d};
 function clean(o){            // accept only what the sheet can hold
@@ -327,6 +355,7 @@ function clean(o){            // accept only what the sheet can hold
     s.power[p].saved=num(q.saved,0);s.power[p].factor=quarter(num(q.factor,P[p].factor));
     for(const [f] of LENDS)for(const z of IDS)if(z!==p){const n=num(q[f]?.[z],0);if(n)s.power[p][f][z]=n}}
   s.mirror=!!o.mirror;
+  if(o.vichy==='axis'||o.vichy==='allies')s.vichy=o.vichy;
   return s;
 }
 let S=blank(),undo=[],redo=[],last=null,hl=null,lastEdit='';
@@ -401,7 +430,24 @@ function paintSums(){
     t.lastChild.textContent=String(q.total).replace('-','−');
     t.setAttribute('aria-label',`${P[p].name}: ${q.total} build points`);
   }
+  paintSides(R);
   $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
+}
+const minus=n=>String(n).replace('-','−');
+function paintSides(R){
+  const list=SIDES.map(([k,name,ids])=>{
+    const m=S.vichy===k?[...ids,'VF']:ids;
+    return {name,ids:m,total:round(m.reduce((x,i)=>x+R[i].total,0),6),width:m.reduce((x,i)=>x+Math.max(0,R[i].total),0)};
+  });
+  const top=Math.max(1,...list.map(x=>x.width)),[ax,al]=list,d=round(Math.abs(ax.total-al.total),6);
+  $('sides').innerHTML=list.map(x=>`<div class="side"><h3>${x.name}</h3><div class="bar" aria-hidden="true">${
+    x.ids.filter(i=>R[i].total>0).map(i=>`<i style="--c:${P[i].c};width:${R[i].total/top*100}%" title="${P[i].name}: ${R[i].total}"></i>`).join('')
+    }</div><output>${minus(x.total)}</output><ul>${x.ids.map(i=>`<li style="--c:${P[i].c}"><span class="sw"></span>${flag(i)}${P[i].name} <b>${minus(R[i].total)}</b></li>`).join('')}</ul></div>`).join('');
+  const hi=ax.total>al.total?ax:al,lo=hi===ax?al:ax;
+  $('lead').textContent=!ax.total&&!al.total?'Neither side has any build points yet.'
+    :!d?`The two sides are level at ${minus(ax.total)} each.`
+    :`The ${hi.name} ${hi===ax?'leads':'lead'} by ${d}${lo.total>0?`, or ${round(hi.total/lo.total,1)} to 1`:''}.`;
+  $('left').textContent=S.vichy?'':`Not counted above: ${minus(R.VF.total)}`;
 }
 function paintInputs(skip){
   document.querySelectorAll('.card input').forEach(i=>{
@@ -409,7 +455,7 @@ function paintInputs(skip){
     const q=S.power[i.closest('.card').dataset.p];
     i.value=i.dataset.k?q[i.dataset.k]:(q[i.dataset.f][i.dataset.z]??'');
   });
-  $('mirror').checked=S.mirror;
+  $('mirror').checked=S.mirror;$('vichy').value=S.vichy||'';
 }
 function paintAll(){for(const a in BOX)paintCell(a);paintInputs();paintSums()}
 
@@ -505,6 +551,8 @@ $('cards').addEventListener('click',e=>{
   if(v!==q.factor){change(()=>q.factor=v);paintInputs();paintSums()}
 });
 $('mirror').addEventListener('change',e=>{change(()=>S.mirror=e.target.checked);paintSums()});
+
+$('vichy').addEventListener('change',e=>{change(()=>S.vichy=e.target.value);paintSums()});
 
 /* ---------- Header ---------- */
 $('totals').addEventListener('click',e=>{
