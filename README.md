@@ -6,4 +6,4 @@ Open `index.html` in any modern browser. It is one self-contained file: no insta
 
 The sheet is saved in the browser as you work. Use **Save or load** to back it up or move it to another computer.
 
-Box addresses (`B7` to `AF76`) and all sums match the original `Production_Manager.xlsx` workbook, except that China & Hainan has 11 basic resources (workbook box B21 removed) and the USSR has 20 printed ones (K70 and L70 removed). Vichy France (`VF`) is an addition; the workbook has no sheet for it.
+Box addresses (`B7` to `AF76`) and all sums match the original `Production_Manager.xlsx` workbook, except that China & Hainan has 11 basic resources (workbook box B21 removed) and the USSR has 20 printed ones (K70 and L70 removed). Vichy France (`VF`) is an addition; the workbook has no sheet for it. Lent and received resources and oil are also additions; they adjust Resources and Oil before construction points are worked out.
