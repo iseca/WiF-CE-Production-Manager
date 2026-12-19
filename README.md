@@ -1,0 +1,9 @@
+# WiF Production Manager
+
+Tracks who controls each resource, oil and factory in World in Flames Collector's Edition, and works out build points for the eight major powers.
+
+Open `index.html` in any modern browser. It is one self-contained file: no install, no internet connection needed.
+
+The sheet is saved in the browser as you work. Use **Save or load** to back it up or move it to another computer.
+
+Box addresses (`B7` to `AF76`) and all sums match the original `Production_Manager.xlsx` workbook.

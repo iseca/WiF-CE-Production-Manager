@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WiF Production Manager</title>
+<meta name="claude:search" content="A resource, oil and factory tracker for World in Flames Collector's Edition. Pick a controlling major power for each box from a drop-down of flags, and the app works out construction points and build points for all eight powers. Looks like a khaki wartime ledger with a flag grid. Also called a production sheet or build point calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  color-scheme:light dark;
+  --paper:light-dark(#F5F3EC,#1c1e1a); --ink:light-dark(#1a1a14,#eee9d8);
+  --khaki:light-dark(#DDD9C3,#3a3826); --khaki-dark:light-dark(#C4BD9A,#504d33);
+  --blank:light-dark(#fffefa,#262821); --rule:light-dark(#8f8a72,#5d5a45); --soft:light-dark(#5b5847,#b9b49c);
+  --print:light-dark(#ffcc66,#b98526); --buy:light-dark(#e59edd,#a4569a); --opt:light-dark(#94dcf8,#3c87a6);
+  --focus:light-dark(#0b57d0,#8ab8ff); --warn:light-dark(#b3261e,#ff9c94);
+  --font:"Segoe UI",system-ui,Arial,Helvetica,sans-serif;
+  --display:Rockwell,"Roboto Slab","Rockwell Nova","Bookman Old Style",Georgia,serif;
+  --cw:28px; --ch:23px;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.35 var(--font);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* flags: the --f image is set per power by the script */
+.flag{display:block;background:var(--f) center/100% 100% no-repeat;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+
+/* header */
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:9px 14px;border-bottom:2px solid var(--ink);background:var(--khaki)}
+h1{font:700 22px/1.1 var(--display);margin:0}
+h1 small{font:600 12px var(--font);color:var(--soft);margin-left:5px}
+.totals{display:flex;gap:5px;flex:1 1 440px;min-width:0}
+.totals button{flex:1 1 0;min-width:0;max-width:92px;display:flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 5px;border:1px solid var(--rule);border-radius:4px;background:var(--blank);font:700 18px var(--display)}
+.totals .flag{width:27px;height:18px;flex:none}
+.totals button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.tools{display:flex;gap:5px;flex-wrap:wrap}
+.btn{height:34px;padding:0 11px;border:1px solid var(--rule);border-radius:4px;background:var(--blank);font-weight:600}
+.btn:hover:not(:disabled){background:var(--khaki-dark)}
+.btn:disabled{opacity:.45;cursor:default}
+.tabs{display:none}
+
+/* panes */
+main{flex:1;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr)}
+#facilities{min-height:0;min-width:0;display:flex;flex-direction:column;border-right:2px solid var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;padding:7px 14px;font-size:13px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:17px;height:14px;border:1px solid var(--rule)}
+.gridwrap{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
+.grid th,.grid td{padding:0;border:0 solid var(--rule);border-width:0 1px 1px 0}
+.grid thead th{position:sticky;z-index:3;height:24px;background:var(--khaki-dark);font:700 14px var(--display)}
+.grid thead tr:nth-child(1) th{top:0;border-top-width:1px}
+.grid thead tr:nth-child(2) th{top:25px;background:var(--khaki);height:23px;font-size:13px}
+.grid .name{position:sticky;left:0;z-index:2;background:var(--khaki);border-left-width:1px}
+.grid thead th.name{z-index:4;background:var(--khaki-dark);top:0}
+.name button{display:flex;align-items:center;justify-content:space-between;gap:6px;width:204px;height:100%;min-height:var(--ch);padding:0 7px;border:0;background:none;text-align:left;font-size:13px;font-weight:400;line-height:1.15}
+.name button:hover{background:var(--khaki-dark)}
+.name button::after,.cell:hover::after,.cell:focus-visible::after,.cell[aria-expanded=true]::after{content:"";border:4px solid transparent;border-top-color:currentColor;border-bottom:0;flex:none;opacity:.6}
+.name.major button{font-weight:700}
+.grid .end{border-right:2px solid var(--ink)}
+.grid tr.last>td,.grid .name{border-bottom-color:var(--ink)}
+.cell{display:flex;align-items:center;justify-content:center;position:relative;width:var(--cw);height:var(--ch);padding:0;border:0;border-radius:0;background:var(--blank)}
+.cell.p{background:var(--print)} .cell.b{background:var(--buy)} .cell.o{background:var(--opt)}
+.cell:focus-visible{outline-offset:-2px;z-index:1}
+.cell .flag{width:calc(var(--cw) - 6px);height:calc(var(--ch) - 7px)}
+.cell:has(.flag)::after{display:none}
+.hl .cell:not(.me){opacity:.28}
+
+/* production */
+#production{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 14px 30px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px;max-width:1120px}
+.card{border:2px solid var(--ink);background:var(--khaki);min-width:0}
+.card h2{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;background:var(--c);color:var(--ci);font:700 16px/1.15 var(--display)}
+.card h2 .flag{width:30px;height:20px;flex:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:22px;padding:0 8px;border-top:1px solid var(--rule);font-size:13px}
+.row b,.row output{font-weight:700;font-variant-numeric:tabular-nums}
+.row.in,.lend{background:var(--t);color:#14140f}
+.row input,.lend input{width:58px;height:20px;border:1px solid rgba(0,0,0,.55);border-radius:2px;background:#fffefa;color:#14140f;text-align:right;padding:0 4px;font-variant-numeric:tabular-nums}
+.card h3{margin:0;padding:3px 8px;background:var(--c);color:var(--ci);font:700 13px var(--font);border-top:1px solid var(--ink)}
+.lend{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:6px 8px}
+.lend label{display:flex;align-items:center;gap:6px;min-width:0}
+.lend .flag{width:24px;height:16px;flex:none}
+.lend input{flex:1;width:0;min-width:0}
+.sum{display:flex;justify-content:space-between;align-items:baseline;padding:3px 8px;background:var(--c);color:var(--ci);font:700 15px var(--display)}
+.sum output{font-size:22px;line-height:1.15}
+.bad{color:var(--warn);font-size:12px;font-weight:600;padding:2px 8px 4px;margin:0}
+.opts{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-size:13px}
+.opts input{margin:2px 0 0;width:16px;height:16px}
+
+/* drop-down */
+#menu{position:fixed;z-index:20;width:214px;padding:4px;background:var(--blank);border:2px solid var(--ink);box-shadow:3px 4px 0 rgba(0,0,0,.28);max-height:calc(100dvh - 12px);overflow:auto}
+#menu p{margin:2px 6px 5px;font-size:12px;color:var(--soft)}
+#menu button{display:flex;align-items:center;gap:9px;width:100%;height:29px;padding:0 7px;border:0;background:none;text-align:left}
+#menu button:hover,#menu button:focus{background:var(--khaki-dark);outline:0}
+#menu button[aria-checked=true]{font-weight:700;background:var(--khaki)}
+#menu .flag,#menu .none{width:27px;height:18px;flex:none}
+#menu .none{border:1px dashed var(--rule)}
+#menu kbd{margin-left:auto;font:12px var(--font);color:var(--soft)}
+
+dialog{width:min(560px,calc(100vw - 24px));border:2px solid var(--ink);background:var(--paper);color:var(--ink);padding:16px 18px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{font:700 20px var(--display);margin:0 0 6px}
+dialog p{margin:0 0 10px;max-width:64ch}
+dialog textarea{width:100%;height:120px;background:var(--blank);border:1px solid var(--rule);font:12px/1.4 ui-monospace,Consolas,monospace;padding:6px}
+dialog .tools{margin-top:8px}
+dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--paper);padding:9px 14px;border-radius:4px;display:flex;gap:12px;max-width:calc(100vw - 24px)}
+#toast button{border:0;background:none;color:inherit;text-decoration:underline;font-weight:700;padding:0}
+
+@media (max-width:1600px){.name button{width:176px}:root{--cw:25px}}
+@media (max-width:1270px){
+  .tabs{display:flex;gap:0}
+  .tabs .btn{border-radius:0}.tabs .btn[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+  main{display:block}
+  #facilities{height:100%;border-right:0}#production{height:100%}
+  main[data-tab=facilities] #production,main[data-tab=production] #facilities{display:none}
+}
+@media (max-width:640px){
+  header{padding:8px 10px;gap:7px}
+  .totals{display:grid;grid-template-columns:repeat(4,1fr);flex-basis:100%}.totals button{max-width:none}
+  .key{padding:6px 10px;font-size:12px;gap:3px 12px}
+  table.grid{margin-left:0}
+  .name button{width:122px;font-size:12px;padding:0 5px}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .btn{padding:0 8px;font-size:13px}
+}
+@media (pointer:coarse){
+  :root{--cw:40px;--ch:36px}
+  .row input,.lend input{height:36px;font-size:16px}.row{min-height:30px}.row input{width:76px}
+  #menu button{height:42px}#menu kbd{display:none}.btn{height:40px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>WiF Production Manager<small id="ver"></small></h1>
+  <div class="totals" id="totals" role="group" aria-label="Total build points. Select a power to highlight what it controls."></div>
+  <div class="tabs" role="group" aria-label="View">
+    <button class="btn" data-tab="facilities" aria-pressed="true">Facilities</button><button class="btn" data-tab="production" aria-pressed="false">Production</button>
+  </div>
+  <div class="tools">
+    <button class="btn" id="undo">Undo</button><button class="btn" id="redo">Redo</button>
+    <button class="btn" id="file">Save or load</button><button class="btn" id="clear">Clear sheet</button><button class="btn" id="help">Help</button>
+  </div>
+</header>
+<main data-tab="facilities">
+  <section id="facilities" aria-label="Resources and factories">
+    <div class="key">
+      <span><i style="background:var(--print)"></i>Printed on the map</span>
+      <span><i style="background:var(--buy)"></i>WiF CE facility counter to buy</span>
+      <span><i style="background:var(--opt)"></i>Optional facility counter to buy</span>
+    </div>
+    <div class="gridwrap"><table class="grid" id="grid"></table></div>
+  </section>
+  <section id="production" aria-label="Production by major power">
+    <label class="opts"><input type="checkbox" id="mirror"><span>Enter lent build points for both powers at once (5 in one sheet puts −5 in the other)</span></label>
+    <div class="cards" id="cards"></div>
+  </section>
+</main>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="dfile">
+  <h2>Save or load</h2>
+  <p>Your sheet is kept in this browser as you work. To back it up or move it to another computer, save a copy here.</p>
+  <textarea id="code" aria-label="Saved sheet" spellcheck="false"></textarea>
+  <p id="fileerr" class="bad" hidden></p>
+  <div class="tools">
+    <button class="btn" id="copy">Copy</button><button class="btn" id="dl">Save to file</button>
+    <button class="btn" id="open">Open file</button><button class="btn" id="load">Load the text above</button><button class="btn" data-close>Close</button>
+  </div>
+  <input type="file" id="pick" accept=".json,application/json" hidden>
+</dialog>
+<dialog id="dhelp">
+  <h2>How it works</h2>
+  <p>Give a resource or oil box to a major power if it controls it and can ship it to a working factory it controls. Give a factory box to the power that controls it.</p>
+  <ul>
+    <li>Click a box and pick a flag. Every box takes a flag, including blank ones, so you can add facilities you build.</li>
+    <li>Click a country name to give all its map-printed facilities to one power.</li>
+    <li>Shift-click a box to repeat the last flag you picked.</li>
+    <li>On the keyboard, move with the arrow keys, press 1 to 8 for a power, and Delete to empty a box.</li>
+    <li>Click a flag at the top to highlight everything that power controls.</li>
+  </ul>
+  <p>Construction points are resources plus oil for build, up to the number of factories. Multiplied by the production factor and rounded, they give produced build points.</p>
+  <div class="tools"><button class="btn" data-close>Close</button></div>
+</dialog>
+
+<script>
+{
+const VERSION='0.1.0', KEY='wif-production-manager';
+
+/* ---------- Data ---------- */
+// Order matches the workbook's drop-down list. c/ci = header colour and its text, t = input tint.
+const POWERS=[
+ {id:'CH',name:'China',        c:'#ffe81a',ci:'#14140f',t:'#fff59a',factor:.25},
+ {id:'CW',name:'Commonwealth', c:'#8a5a2b',ci:'#fff',   t:'#d9b25a',factor:.25},
+ {id:'FR',name:'France',       c:'#5b9fe0',ci:'#14140f',t:'#a6c9ec',factor:.5},
+ {id:'GE',name:'Germany',      c:'#666363',ci:'#fff',   t:'#b9b5b5',factor:.25},
+ {id:'IT',name:'Italy',        c:'#c3ec3a',ci:'#14140f',t:'#d6f5a0',factor:.25},
+ {id:'JP',name:'Japan',        c:'#d3202a',ci:'#fff',   t:'#ffa5a5',factor:.25},
+ {id:'US',name:'USA',          c:'#37751f',ci:'#fff',   t:'#9bdc83',factor:.25},
+ {id:'RU',name:'USSR',         c:'#b84a12',ci:'#fff',   t:'#f6c6ad',factor:.25}];
+const IDS=POWERS.map(p=>p.id), P=Object.fromEntries(POWERS.map(p=>[p.id,p]));
+// Column groups, in workbook order (columns B to AF).
+const GROUPS=[['basic','Basic',11],['oil','Oil',5],['red','Red',5],['blue','Blue',10]];
+// [country, first workbook row, rows of 31 boxes]. p = printed on map, b = WiF CE counter to buy, o = optional counter, . = blank
+const COUNTRIES=[
+  ["Algeria", 7, ["p.............................."]],
+  ["Argentina", 8, ["...........p....p....p........."]],
+  ["Australia", 9, ["ppp.............p.............."]],
+  ["Austria", 10, ["...........p....p.............."]],
+  ["Belgian Congo", 11, ["p.............................."]],
+  ["Belgium", 12, ["p...............p....p........."]],
+  ["Bolivia", 13, ["p.............................."]],
+  ["Brazil", 14, ["p...............p....p........."]],
+  ["British Guyana & Trinidad", 15, ["p..........p..................."]],
+  ["Bulgaria", 16, ["p.............................."]],
+  ["Burma", 17, ["...........p..................."]],
+  ["Canada", 18, ["ppppp......p....p....p........."]],
+  ["Chile", 19, ["ppp............................"]],
+  ["China & Hainan", 20, ["ppppppppppp.....pppp.pppppppppp", "p.............................."]],
+  ["Colombia", 22, ["...........p..................."]],
+  ["Cuba", 23, ["p.............................."]],
+  ["Cyprus", 24, ["p.............................."]],
+  ["Czechoslovakia", 25, ["p...............pp...p........."]],
+  ["Dutch Guyana", 26, ["p.............................."]],
+  ["Finland", 27, ["p.............................."]],
+  ["Formosa", 28, ["p.............................."]],
+  ["France", 29, ["pppppp..........pppp.pppppppppp"]],
+  ["Germany", 30, ["pppppppp...p....pppp.pppppp....", "................pppp.ppppp....."]],
+  ["Greece", 32, ["p.............................."]],
+  ["Hungary", 33, ["p...............p.............."]],
+  ["India", 34, ["pppp............p....p........."]],
+  ["Indo-China", 35, ["p.............................."]],
+  ["Iraq", 36, ["...........pp.................."]],
+  ["Italy & Sardinia", 37, ["pppp............ppp..pppppppp.."]],
+  ["Japan", 38, ["p...............pppppppppppppp."]],
+  ["Korea", 39, ["p...............p.............."]],
+  ["Kuwait (A2934)", 40, ["...........b..................."]],
+  ["Libya (E2703)", 41, ["...........b..................."]],
+  ["Malaya", 42, ["pp............................."]],
+  ["Manchuria", 43, ["ppp.............p....p........."]],
+  ["Mexico", 44, ["p..........pp...p.............."]],
+  ["Netherlands", 45, ["p..........o.........p........."]],
+  ["NEI", 46, ["b..........ppppb..............."]],
+  ["New Caledonia", 47, ["p.............................."]],
+  ["Nigeria (W1701)", 48, ["...........b..................."]],
+  ["North Borneo (A0423)", 49, ["...........b..................."]],
+  ["Norway", 50, ["p.............................."]],
+  ["Persia", 51, ["...........ppp................."]],
+  ["Peru", 52, ["p.............................."]],
+  ["Philippines", 53, ["p.............................."]],
+  ["Poland", 54, ["pp..............p....pp........"]],
+  ["Portugal", 55, ["p.............................."]],
+  ["Rumania", 56, ["...........ppp.......p........."]],
+  ["Saudi Arabia", 57, ["...........ppbb................"]],
+  ["Senegal", 58, ["p.............................."]],
+  ["South Africa & North Rhodesia", 59, ["ppp............................"]],
+  ["Spain", 60, ["pppp............pp...pp........"]],
+  ["Sweden", 61, ["pppp............p....p........."]],
+  ["Turkey", 62, ["pp..............p....p........."]],
+  ["United Kingdom", 63, ["pp.........o....pppp.ppppppp...", ".....................pppppp...."]],
+  ["USA", 65, ["pppppp.....pppppppp..ppppppp...", "pppppp.....pppppppp..ppppppp...", "pppppp.....pppppppp..ppppppp...", "pppppp.....ppbb.ppp..ppppppp..."]],
+  ["USSR", 69, ["pppppppppppppppppppp.pppppppp..", "pppppppppppppppppppp.pppppppp..", "bb.........b.........ppppppp..."]],
+  ["Venezuela", 72, ["...........ppppp...............", "...........p..................."]],
+  ["Yugoslavia", 74, ["pp..............pp............."]],
+  ["Added Facilities", 75, ["...............................", "..............................."]]
+];
+const MAJORS=new Set(['China & Hainan','France','Germany','Italy & Sardinia','Japan','United Kingdom','USA','USSR']);
+
+/* ---------- Flags (period flags, drawn for small sizes, 30 x 20) ---------- */
+const r=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+const rays=Array.from({length:12},(_,i)=>`<path d="M7.5 1.1 8.7 5H6.3Z" transform="rotate(${i*30} 7.5 5)"/>`).join('');
+const stars=Array.from({length:48},(_,i)=>`<circle cx="${1.1+(i%8)*1.4}" cy="${1.2+(i>>3)*1.67}" r=".42"/>`).join('');
+const FLAGS={
+ CH:r(0,0,30,20,'#d7000f')+r(0,0,15,10,'#00209f')+`<g fill="#fff">${rays}</g><circle cx="7.5" cy="5" r="2.5" fill="#00209f"/><circle cx="7.5" cy="5" r="2.1" fill="#fff"/>`,
+ CW:r(0,0,30,20,'#012169')+`<path d="M0 0 30 20M30 0 0 20" stroke="#fff" stroke-width="4"/><path d="M0 0 30 20M30 0 0 20" stroke="#c8102e" stroke-width="1.5"/><path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="6.4"/><path d="M15 0V20M0 10H30" stroke="#c8102e" stroke-width="3.8"/>`,
+ FR:r(0,0,10,20,'#0b2a8f')+r(10,0,10,20,'#fff')+r(20,0,10,20,'#e1000f'),
+ GE:r(0,0,30,7,'#000')+r(0,6.67,30,6.67,'#fff')+r(0,13.33,30,6.67,'#d4000f'),
+ IT:r(0,0,10,20,'#00843d')+r(10,0,10,20,'#fff')+r(20,0,10,20,'#ce2b37')+`<path d="M11.2 5.5H18.8V10.5Q18.8 14 15 15.6 11.2 14 11.2 10.5Z" fill="#ce2b37" stroke="#1746a2" stroke-width="1"/><path d="M15 6V15M11.7 9.6H18.3" stroke="#fff" stroke-width="1.8"/>`,
+ JP:r(0,0,30,20,'#fff')+'<circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+ US:Array.from({length:13},(_,i)=>r(0,i*20/13,30,20/13+.05,i%2?'#fff':'#b22234')).join('')+r(0,0,12,10.77,'#23305f')+`<g fill="#fff">${stars}</g>`,
+ RU:r(0,0,30,20,'#cc0000')+'<g fill="none" stroke="#ffd900"><path d="M9.2 4.6C13.6 5.6 14.2 12 9.6 12.9 7.6 13.2 6 12.2 5.1 11" stroke-width="1.5"/><path d="M5.3 11.1 3.6 13.2" stroke-width="1.7"/><path d="M6.6 7.2 12.6 13.8" stroke-width="1.4"/><path d="M4.9 8.2 8 5.4" stroke-width="2.3"/></g><path d="M8.6.8 9.1 2.2H10.5L9.4 3.1 9.8 4.4 8.6 3.6 7.4 4.4 7.8 3.1 6.7 2.2H8.1Z" fill="#ffd900"/>'};
+const css=document.createElement('style');
+css.textContent=IDS.map(id=>`.f${id}{--f:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20" preserveAspectRatio="none">${FLAGS[id]}</svg>`)}")}`).join('');
+document.head.append(css);
+const flag=id=>`<span class="flag f${id}"></span>`;
+
+/* ---------- Boxes: addressed like the workbook (B7 to AF76) ---------- */
+const colName=i=>{i+=2;return i>26?'A'+String.fromCharCode(38+i):String.fromCharCode(64+i)};
+const BOX={};               // address -> {group, kind, row, col, country}
+COUNTRIES.forEach(([name,first,rows],k)=>rows.forEach((s,j)=>{
+  let c=0;
+  for(const [g,,n] of GROUPS)for(let i=0;i<n;i++,c++)BOX[colName(c)+(first+j)]={group:g,kind:s[c],row:first+j,col:c,country:k};
+}));
+
+/* ---------- State ---------- */
+const blank=()=>({v:1,cells:{},power:Object.fromEntries(POWERS.map(p=>[p.id,{saved:0,factor:p.factor,lend:{}}])),mirror:false});
+const num=(x,d)=>{const n=x===''||x==null?NaN:Number(x);return Number.isFinite(n)?n:d};
+function clean(o){            // accept only what the sheet can hold
+  if(!o||typeof o!=='object'||o.v!==1||typeof o.cells!=='object'||!o.cells)throw new Error('not a sheet');
+  const s=blank();
+  for(const a in BOX)if(IDS.includes(o.cells[a]))s.cells[a]=o.cells[a];
+  for(const p of IDS){const q=o.power?.[p]||{};
+    s.power[p].saved=num(q.saved,0);s.power[p].factor=num(q.factor,P[p].factor);
+    for(const z of IDS)if(z!==p){const n=num(q.lend?.[z],0);if(n)s.power[p].lend[z]=n}}
+  s.mirror=!!o.mirror;
+  return s;
+}
+let S=blank(),undo=[],redo=[],last=null,hl=null,lastEdit='';
+try{const t=localStorage.getItem(KEY);if(t)S=clean(JSON.parse(t))}catch{}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+// tag groups consecutive keystrokes in one field into a single undo step
+function change(fn,tag=''){
+  if(!tag||tag!==lastEdit){undo.push(JSON.stringify(S));if(undo.length>200)undo.shift()}
+  lastEdit=tag;redo=[];fn();store();
+}
+function step(from,to){if(!from.length)return;to.push(JSON.stringify(S));S=JSON.parse(from.pop());lastEdit='';store();paintAll()}
+
+/* ---------- Sums: same formulas as the workbook ---------- */
+const round=(x,d=0)=>{const m=10**d;return (Math.sign(x)*Math.round(Math.abs(x)*m+1e-9)/m)||0}; // Excel ROUND
+function produce(){
+  const n=Object.fromEntries(IDS.map(i=>[i,{basic:0,oil:0,red:0,blue:0}]));
+  for(const a in S.cells)n[S.cells[a]][BOX[a].group]++;
+  return Object.fromEntries(IDS.map(i=>{
+    const c=n[i],q=S.power[i],oilBuild=c.oil-q.saved,factories=c.blue+c.red;
+    const points=Math.min(c.basic+oilBuild,factories),raw=points*q.factor,bp=round(raw);
+    const total=round(bp+Object.values(q.lend).reduce((x,y)=>x+y,0),6);
+    return [i,{...c,oilBuild,factories,points,raw:round(raw,2),bp,total}];
+  }));
+}
+
+/* ---------- Build the page ---------- */
+const $=i=>document.getElementById(i);
+$('ver').textContent='v'+VERSION;
+$('totals').innerHTML=POWERS.map(p=>`<button data-hl="${p.id}" aria-pressed="false" title="${p.name}">${flag(p.id)}<span></span></button>`).join('');
+const ends=new Set();{let e=-1;for(const g of GROUPS)ends.add(e+=g[2])}
+const esc=s=>s.replace(/&/g,'&amp;');
+$('grid').innerHTML=`<thead><tr><th class="name" rowspan="2" scope="col">Country</th><th class="end" colspan="16">Resources</th><th class="end" colspan="15">Factories</th></tr>
+<tr>${GROUPS.map(g=>`<th class="end" colspan="${g[2]}">${g[1]}</th>`).join('')}</tr></thead><tbody>`+
+COUNTRIES.map(([name,first,rows],k)=>rows.map((s,j)=>`<tr class="${j===rows.length-1?'last':''}">`+
+  (j?'':`<th scope="rowgroup" class="name${MAJORS.has(name)?' major':''}" rowspan="${rows.length}"><button data-country="${k}" aria-haspopup="menu">${esc(name)}</button></th>`)+
+  [...s].map((t,c)=>`<td${ends.has(c)?' class="end"':''}><button class="cell ${t==='.'?'':t}" tabindex="-1" aria-haspopup="menu" data-a="${colName(c)+(first+j)}"></button></td>`).join('')+'</tr>').join('')).join('')+'</tbody>';
+const CELL={};document.querySelectorAll('.cell').forEach(b=>CELL[b.dataset.a]=b);
+CELL.B7.tabIndex=0;
+
+const ROWS=[['basic','Resources'],['oil','Oil'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Construction points'],['factor','Production factor',.05],['bp','Produced BP']];
+$('cards').innerHTML=POWERS.map(p=>`<article class="card" data-p="${p.id}" style="--c:${p.c};--ci:${p.ci};--t:${p.t}"><h2>${flag(p.id)}${p.name}</h2>`+
+ ROWS.map(([k,l,st])=>st?`<label class="row in">${l}<input id="${p.id}-${k}" data-k="${k}" type="number" min="0" step="${st}" inputmode="decimal"></label>`
+   :`<div class="row"><span data-l="${k}">${l}</span><output data-o="${k}"></output></div>`).join('')+
+ `<p class="bad" hidden>Saved oil is more than the oil controlled.</p><h3>Lent (−) or received (+)</h3><div class="lend">`+
+ POWERS.filter(z=>z!==p).map(z=>`<label title="${z.name}">${flag(z.id)}<input id="${p.id}-lend-${z.id}" data-z="${z.id}" type="number" step="1" aria-label="Build points from ${z.name}"></label>`).join('')+
+ `</div><div class="sum">Total build points<output data-o="total"></output></div></article>`).join('');
+
+/* ---------- Paint ---------- */
+const KIND={p:'printed on the map',b:'counter to buy',o:'optional counter',".":'blank'};
+const GNAME={basic:'resource',oil:'oil',red:'red factory',blue:'blue factory'};
+function paintCell(a){
+  const b=CELL[a],x=BOX[a],id=S.cells[a]||'';
+  if(b.dataset.v!==id){b.dataset.v=id;b.innerHTML=id?flag(id):''}
+  b.classList.toggle('me',!!hl&&id===hl);
+  b.setAttribute('aria-label',`${COUNTRIES[x.country][0]}, ${GNAME[x.group]}, ${KIND[x.kind]}: ${id?P[id].name:'no one'}`);
+}
+function paintSums(){
+  const R=produce();
+  for(const p of IDS){
+    const card=document.querySelector(`.card[data-p=${p}]`),q=R[p];
+    card.querySelectorAll('[data-o]').forEach(o=>o.textContent=String(q[o.dataset.o]).replace('-','−'));
+    card.querySelector('[data-l=bp]').textContent=`Produced BP (${String(q.raw).replace('-','−')})`;
+    card.querySelector('.bad').hidden=q.oilBuild>=0;
+    const t=document.querySelector(`[data-hl=${p}]`);
+    t.lastChild.textContent=String(q.total).replace('-','−');
+    t.setAttribute('aria-label',`${P[p].name}: ${q.total} build points`);
+  }
+  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
+}
+function paintInputs(skip){
+  document.querySelectorAll('.card input').forEach(i=>{
+    if(i===skip)return;
+    const q=S.power[i.closest('.card').dataset.p];
+    i.value=i.dataset.k?q[i.dataset.k]:(q.lend[i.dataset.z]??'');
+  });
+  $('mirror').checked=S.mirror;
+}
+function paintAll(){for(const a in BOX)paintCell(a);paintInputs();paintSums()}
+
+/* ---------- Drop-down ---------- */
+const menu=$('menu');let target=null,opener=null;
+function openMenu(btn){
+  closeMenu();opener=btn;
+  const a=btn.dataset.a,k=btn.dataset.country;
+  target=a?{a}:{k:+k};
+  const cur=a?S.cells[a]||'':null;
+  menu.innerHTML=(a?'':`<p>Give every printed facility in ${esc(COUNTRIES[k][0])} to</p>`)+
+    POWERS.map((p,i)=>`<button role="menuitemradio" tabindex="-1" aria-checked="${cur===p.id}" data-v="${p.id}">${flag(p.id)}${p.name}<kbd>${i+1}</kbd></button>`).join('')+
+    `<button role="menuitemradio" tabindex="-1" aria-checked="${cur===''}" data-v=""><span class="none"></span>${a?'No one':'Empty the country'}<kbd>Del</kbd></button>`;
+  menu.hidden=false;btn.setAttribute('aria-expanded','true');
+  const b=btn.getBoundingClientRect(),w=menu.offsetWidth,h=menu.offsetHeight,H=innerHeight;
+  menu.style.left=Math.max(6,Math.min(b.left,innerWidth-w-6))+'px';
+  let y=b.bottom+2;if(y+h>H-6)y=b.top-h-2;
+  menu.style.top=Math.max(6,Math.min(y,H-h-6))+'px';
+  (menu.querySelector('[aria-checked=true]')||menu.querySelector('button')).focus();
+}
+function closeMenu(back){
+  if(menu.hidden)return;
+  menu.hidden=true;opener.removeAttribute('aria-expanded');
+  if(back)opener.focus({preventScroll:true});
+}
+function setCell(a,id){
+  if((S.cells[a]||'')===id)return;
+  change(()=>{if(id)S.cells[a]=id;else delete S.cells[a]});
+  paintCell(a);paintSums();
+}
+function setCountry(k,id){
+  const list=Object.keys(BOX).filter(a=>BOX[a].country===k&&(id?BOX[a].kind==='p':S.cells[a]));
+  if(!list.length){toast(id?`${COUNTRIES[k][0]} has no printed facilities. Set its boxes one at a time.`:`${COUNTRIES[k][0]} is already empty.`);return}
+  change(()=>list.forEach(a=>{if(id)S.cells[a]=id;else delete S.cells[a]}));
+  list.forEach(paintCell);paintSums();
+  toast(id?`${COUNTRIES[k][0]}: ${list.length} given to ${P[id].name}.`:`${COUNTRIES[k][0]} emptied.`,true);
+}
+function choose(id){if(id)last=id;const t=target;closeMenu(true);t.a?setCell(t.a,id):setCountry(t.k,id)}
+const keyPower=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/^[1-8]$/.test(e.key))return IDS[e.key-1];
+  if(e.key==='Delete'||e.key==='Backspace')return '';
+};
+menu.addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(b.dataset.v)});
+menu.addEventListener('keydown',e=>{
+  const all=[...menu.querySelectorAll('button')],i=all.indexOf(document.activeElement),n=all.length,v=keyPower(e);
+  if(v!==undefined){e.preventDefault();e.stopPropagation();choose(v);return}
+  const go={ArrowDown:(i+1)%n,ArrowUp:(i+n-1)%n,Home:0,End:n-1}[e.key];
+  if(go!==undefined){e.preventDefault();all[go].focus()}
+  else if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();closeMenu(true)}
+});
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!opener.contains(e.target))closeMenu()});
+document.querySelector('.gridwrap').addEventListener('scroll',()=>closeMenu());
+addEventListener('resize',()=>closeMenu());
+
+/* ---------- Grid ---------- */
+function focusCell(a){document.querySelector('.cell[tabindex="0"]').tabIndex=-1;CELL[a].tabIndex=0;CELL[a].focus()}
+$('grid').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(!menu.hidden&&opener===b){closeMenu(true);return}
+  if(b.dataset.a){focusCell(b.dataset.a);if(e.shiftKey&&last){closeMenu();setCell(b.dataset.a,last);return}}
+  openMenu(b);
+});
+$('grid').addEventListener('keydown',e=>{
+  const b=e.target.closest('.cell');if(!b)return;
+  const v=keyPower(e);
+  if(v!==undefined){e.preventDefault();if(v)last=v;setCell(b.dataset.a,v);return}
+  const d={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
+  if(d){const x=BOX[b.dataset.a],a=x.col+d[1]<0?'':colName(x.col+d[1])+(x.row+d[0]);if(BOX[a])focusCell(a);e.preventDefault()}
+});
+
+/* ---------- Production fields ---------- */
+$('cards').addEventListener('input',e=>{
+  const i=e.target,p=i.closest('.card').dataset.p,q=S.power[p];
+  change(()=>{
+    if(i.dataset.k)q[i.dataset.k]=Math.max(0,num(i.value,0));
+    else{const z=i.dataset.z,n=num(i.value,0);
+      n?q.lend[z]=n:delete q.lend[z];
+      if(S.mirror)n?S.power[z].lend[p]=-n:delete S.power[z].lend[p]}
+  },i.id);
+  paintInputs(i);paintSums();
+});
+$('cards').addEventListener('change',()=>{lastEdit='';paintInputs()});
+$('mirror').addEventListener('change',e=>{change(()=>S.mirror=e.target.checked);paintSums()});
+
+/* ---------- Header ---------- */
+$('totals').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  hl=hl===b.dataset.hl?null:b.dataset.hl;
+  document.querySelectorAll('[data-hl]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.hl===hl));
+  $('grid').classList.toggle('hl',!!hl);
+  for(const a in BOX)CELL[a].classList.toggle('me',!!hl&&S.cells[a]===hl);
+});
+document.querySelector('.tabs').addEventListener('click',e=>{
+  const t=e.target.dataset.tab;if(!t)return;closeMenu();
+  document.querySelector('main').dataset.tab=t;
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+});
+$('undo').onclick=()=>step(undo,redo);
+$('redo').onclick=()=>step(redo,undo);
+addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||document.querySelector('dialog[open]'))return;
+  const k=e.key.toLowerCase();
+  if(k==='z'||k==='y'){e.preventDefault();closeMenu();k==='y'||e.shiftKey?step(redo,undo):step(undo,redo)}
+});
+$('clear').onclick=()=>{change(()=>{S=blank()});paintAll();toast('Sheet cleared.',true)};
+let tt;function toast(m,u){
+  const t=$('toast');t.textContent=m;
+  if(u){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{step(undo,redo);t.hidden=true};t.append(b)}
+  t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000);
+}
+
+/* ---------- Save and load ---------- */
+const fail=m=>{$('fileerr').textContent=m;$('fileerr').hidden=!m};
+$('file').onclick=()=>{$('code').value=JSON.stringify(S);fail('');$('dfile').showModal()};
+$('help').onclick=()=>$('dhelp').showModal();
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('dl').hidden=!!window.claude;   // claude.ai's viewer blocks downloads; Copy works there
+$('dl').onclick=()=>{
+  const d=new Date(),a=document.createElement('a'),two=n=>String(n).padStart(2,'0');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  a.download=`wif-production-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);$('copy').textContent='Copied'}catch{$('code').select();$('copy').textContent='Press Ctrl+C'}setTimeout(()=>$('copy').textContent='Copy',2000)};
+function load(t){
+  let n;try{n=clean(JSON.parse(t))}catch{fail('That is not a saved sheet. Paste the whole text or pick a file saved from this app.');return}
+  change(()=>{S=n});paintAll();$('dfile').close();toast('Sheet loaded.',true);
+}
+$('load').onclick=()=>load($('code').value);
+$('open').onclick=()=>$('pick').click();
+$('pick').onchange=async e=>{const f=e.target.files[0];if(f)load(await f.text());e.target.value=''};
+
+paintAll();
+}
+</script>
+</body>
+</html>
