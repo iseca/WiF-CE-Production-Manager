@@ -2,7 +2,7 @@
 
 Tracks who controls each resource, oil and factory in World in Flames Collector's Edition, and works out build points for the eight major powers and Vichy France.
 
-Open `index.html` in any modern browser. It is one self-contained file: no install, no internet connection needed.
+Download [WiF CE Production Manager.html](WiF%20CE%20Production%20Manager.html) and open it in any modern browser. It is one self-contained file: no install, no internet connection needed.
 
 The sheet is saved in the browser as you work. Use **Save or load** to back it up or move it to another computer.
 
