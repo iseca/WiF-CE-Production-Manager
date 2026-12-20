@@ -93,8 +93,9 @@ table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
 .lh{font-size:12px;font-weight:600;text-align:center}
 .lend .flag{width:24px;height:16px;flex:none}
 .lend input{width:100%;min-width:0;text-align:center;padding:0 2px;appearance:textfield;-moz-appearance:textfield}
-.lend input::-webkit-inner-spin-button{display:none}
+.spin input::-webkit-inner-spin-button{display:none}
 .spin{display:grid;grid-template:10px 10px/minmax(0,1fr) 15px}
+.row .spin{width:62px;flex:none}.row .spin input{width:100%;text-align:center;padding:0 2px;appearance:textfield;-moz-appearance:textfield}
 .spin input{grid-row:1/3;border-right:0;border-radius:2px 0 0 2px}
 .spin button{display:grid;place-items:center;padding:0;border:1px solid rgba(0,0,0,.55);background:#e9e5d3;color:#14140f}
 .spin button:hover{background:#cfc9ad}.spin button:active{background:#b3ac8c}
@@ -165,7 +166,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 }
 @media (pointer:coarse){
   :root{--cw:40px;--ch:36px}
-  .row input,.lend input{height:36px;font-size:16px}.row{min-height:30px}.row input{width:76px}.step button{width:40px;height:36px}.row .step input{width:56px}
+  .row input,.lend input{height:36px;font-size:16px}.row{min-height:30px}.row input{width:76px}.step button{width:40px;height:36px}.row .step input{width:56px}.row .spin{width:136px}
   #menu button{height:42px}#menu kbd{display:none}.btn{height:40px}
   .spin{grid-template:36px/30px minmax(0,1fr) 30px}.spin input{grid-area:1/2;border-radius:0}.spin .up{grid-area:1/3;border-bottom:1px solid rgba(0,0,0,.55)}.spin .dn{grid-area:1/1;border-right:0}
   .spin button::after{border-width:6px}.spin .up::after{border-bottom-width:8px}.spin .dn::after{border-top-width:8px}
@@ -233,12 +234,13 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
   </ul>
   <p>When a power lends a resource or oil, leave its flag on the box and enter the loan in the production sheet: minus for lent, plus for received. If you change the flag as well, it counts twice.</p>
   <p>Production points are resources plus oil for build, including anything lent or received, up to the number of factories. Multiplied by the production factor and rounded, they give produced build points.</p>
+  <p>Total build points are produced points, plus points saved from earlier turns, plus cadre points, plus anything lent or received.</p>
   <div class="tools"><button class="btn" data-close>Close</button></div>
 </dialog>
 
 <script>
 {
-const VERSION='0.7.0', KEY='wif-production-manager';
+const VERSION='0.8.0', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
 // Order matches the workbook's drop-down list, with Vichy France (not in the workbook) after France. c/ci = header colour and its text, t = input tint.
@@ -354,7 +356,7 @@ COUNTRIES.forEach(([name,first,rows],k)=>rows.forEach((s,j)=>{
 /* ---------- State ---------- */
 // Lent (-) or received (+), per other power. 'lend' is build points; the name predates the other two and is kept so old saves load.
 const LENDS=[['lendBasic','Res.','Resources'],['lendOil','Oil','Oil'],['lend','BP','Build points']];
-const blank=()=>({v:1,cells:{},power:Object.fromEntries(POWERS.map(p=>[p.id,{saved:0,factor:p.factor,lendBasic:{},lendOil:{},lend:{}}])),mirror:false,vichy:''});
+const blank=()=>({v:1,cells:{},power:Object.fromEntries(POWERS.map(p=>[p.id,{saved:0,savedBP:0,cadre:0,factor:p.factor,lendBasic:{},lendOil:{},lend:{}}])),mirror:false,vichy:''});
 const quarter=x=>Math.max(0,Math.round(x*4)/4);   // production multiples go up in steps of 0.25
 const num=(x,d)=>{const n=x===''||x==null?NaN:Number(x);return Number.isFinite(n)?n:d};
 function clean(o){            // accept only what the sheet can hold
@@ -362,7 +364,7 @@ function clean(o){            // accept only what the sheet can hold
   const s=blank();
   for(const a in BOX)if(IDS.includes(o.cells[a]))s.cells[a]=o.cells[a];
   for(const p of IDS){const q=o.power?.[p]||{};
-    s.power[p].saved=num(q.saved,0);s.power[p].factor=quarter(num(q.factor,P[p].factor));
+    for(const k of ['saved','savedBP','cadre'])s.power[p][k]=Math.max(0,num(q[k],0));s.power[p].factor=quarter(num(q.factor,P[p].factor));
     for(const [f] of LENDS)for(const z of IDS)if(z!==p){const n=num(q[f]?.[z],0);if(n)s.power[p][f][z]=n}}
   s.mirror=!!o.mirror;
   if(o.vichy==='axis'||o.vichy==='allies')s.vichy=o.vichy;
@@ -388,7 +390,7 @@ function produce(){
     const lentBasic=net('lendBasic'),lentOil=net('lendOil'),resources=c.basic+lentBasic,oilAll=c.oil+lentOil;
     const oilBuild=oilAll-q.saved,factories=c.blue+c.red;
     const points=Math.min(resources+oilBuild,factories),raw=points*q.factor,bp=round(raw);
-    const total=round(bp+net('lend'),6);
+    const total=round(bp+q.savedBP+q.cadre+net('lend'),6);
     return [i,{...c,lentBasic,lentOil,resources,oilAll,oilBuild,factories,points,raw:round(raw,2),bp,total}];
   }));
 }
@@ -407,10 +409,10 @@ COUNTRIES.map(([name,first,rows],k)=>rows.map((s,j)=>`<tr class="${j===rows.leng
 const CELL={};document.querySelectorAll('.cell').forEach(b=>CELL[b.dataset.a]=b);
 CELL.B7.tabIndex=0;
 
-const ROWS=[['resources','Resources'],['oilAll','Oil'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Production points'],['factor','Production factor',.25],['bp','Produced BP']];
+const ROWS=[['resources','Resources'],['oilAll','Oil'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Production points'],['factor','Production factor',.25],['bp','Produced BP'],['savedBP','Saved BPs',1],['cadre','Cadre BPs',1]];
 $('cards').innerHTML=POWERS.map(p=>`<article class="card" data-p="${p.id}" style="--c:${p.c};--ci:${p.ci};--t:${p.t}"><h2>${flag(p.id)}${p.name}</h2>`+
  ROWS.map(([k,l,st])=>k==='factor'?`<div class="row in"><label for="${p.id}-factor">${l}</label><span class="step"><button data-step="-1" aria-label="Lower ${p.name} production factor">−</button><input id="${p.id}-factor" data-k="factor" type="number" min="0" step="${st}" inputmode="decimal"><button data-step="1" aria-label="Raise ${p.name} production factor">+</button></span></div>`
-   :st?`<label class="row in">${l}<input id="${p.id}-${k}" data-k="${k}" type="number" min="0" step="${st}" inputmode="decimal"></label>`
+   :st?`<div class="row in"><label for="${p.id}-${k}">${l}</label><span class="spin"><input id="${p.id}-${k}" data-k="${k}" type="number" min="0" step="1" inputmode="numeric"><button class="up" data-ud="1" tabindex="-1" aria-label="One more: ${l}, ${p.name}"></button><button class="dn" data-ud="-1" tabindex="-1" aria-label="One fewer: ${l}, ${p.name}"></button></span></div>`
    :`<div class="row"><span data-l="${k}">${l}</span><output data-o="${k}"></output></div>`).join('')+
  `<p class="bad" hidden></p><h3>Lent (−) or received (+)</h3><div class="lend">`+
  `<span></span>${LENDS.map(([,short,full])=>`<span class="lh" title="${full}">${short}</span>`).join('')}`+
@@ -560,8 +562,9 @@ $('cards').addEventListener('change',e=>{
 $('cards').addEventListener('click',e=>{
   const u=e.target.closest('[data-ud]');
   if(u){
-    const {f,z}=u.parentNode.firstChild.dataset,p=u.closest('.card').dataset.p;
-    change(()=>lend(p,f,z,round((S.power[p][f][z]||0)+ +u.dataset.ud,6)));paintInputs();paintSums();return;
+    const {k,f,z}=u.parentNode.firstChild.dataset,p=u.closest('.card').dataset.p,d=+u.dataset.ud,q=S.power[p];
+    if(k&&!q[k]&&d<0)return;
+    change(()=>k?q[k]=Math.max(0,round(q[k]+d,6)):lend(p,f,z,round((q[f][z]||0)+d,6)));paintInputs();paintSums();return;
   }
   const b=e.target.closest('[data-step]');if(!b)return;
   const q=S.power[b.closest('.card').dataset.p],v=quarter(q.factor+b.dataset.step*.25);
