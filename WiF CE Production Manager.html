@@ -184,7 +184,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
   </div>
   <div class="tools">
     <button class="btn" id="undo">Undo</button><button class="btn" id="redo">Redo</button>
-    <button class="btn" id="file">Save or load</button><button class="btn" id="clear">Clear sheet</button><button class="btn" id="help">Help</button>
+    <button class="btn" id="save">Save file</button><button class="btn" id="open">Open file</button><button class="btn" id="file">Copy as text</button><button class="btn" id="clear">Clear sheet</button><button class="btn" id="help">Help</button>
   </div>
 </header>
 <main data-tab="facilities">
@@ -213,16 +213,15 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 <div id="toast" role="status" hidden></div>
 
 <dialog id="dfile">
-  <h2>Save or load</h2>
-  <p>Your sheet is kept in this browser as you work. To back it up or move it to another computer, save a copy here.</p>
+  <h2>Copy as text</h2>
+  <p>To share a sheet without a file, copy this text and paste it into a message. To open text someone sent you, paste it here and load it.</p>
   <textarea id="code" aria-label="Saved sheet" spellcheck="false"></textarea>
   <p id="fileerr" class="bad" hidden></p>
   <div class="tools">
-    <button class="btn" id="copy">Copy</button><button class="btn" id="dl">Save to file</button>
-    <button class="btn" id="open">Open file</button><button class="btn" id="load">Load the text above</button><button class="btn" data-close>Close</button>
+    <button class="btn" id="copy">Copy</button><button class="btn" id="load">Load the text above</button><button class="btn" data-close>Close</button>
   </div>
-  <input type="file" id="pick" accept=".json,application/json" hidden>
 </dialog>
+<input type="file" id="pick" accept=".json,application/json" hidden>
 <dialog id="dhelp">
   <h2>How it works</h2>
   <p>Give a resource or oil box to a major power if it controls it and can ship it to a working factory it controls. Give a factory box to the power that controls it.</p>
@@ -232,6 +231,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
     <li>Shift-click a box to repeat the last flag you picked.</li>
     <li>On the keyboard, move with the arrow keys, press 1 to 9 for a power, and Delete to empty a box.</li>
     <li>Click a flag at the top to highlight everything that power controls.</li>
+    <li>To share a game, use Save file and send the .json file. The other player opens it with Open file, or drops it onto the app.</li>
   </ul>
   <p>When a power lends a resource or oil, leave its flag on the box and enter the loan in the production sheet: minus for lent, plus for received. If you change the flag as well, it counts twice.</p>
   <p>Enter resources and oil sunk by convoy attacks under Convoy losses. They come off Resources and Oil, so leave the flags on their boxes.</p>
@@ -242,7 +242,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 
 <script>
 {
-const VERSION='0.9.0', KEY='wif-production-manager';
+const VERSION='0.10.0', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
 // Order matches the workbook's drop-down list, with Vichy France (not in the workbook) after France. c/ci = header colour and its text, t = input tint.
@@ -606,24 +606,40 @@ let tt;function toast(m,u){
 
 /* ---------- Save and load ---------- */
 const fail=m=>{$('fileerr').textContent=m;$('fileerr').hidden=!m};
-$('file').onclick=()=>{$('code').value=JSON.stringify(S);fail('');$('dfile').showModal()};
+$('file').onclick=()=>{$('code').value=saved();fail('');$('dfile').showModal()};
 $('help').onclick=()=>$('dhelp').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('dl').hidden=!!window.claude;   // claude.ai's viewer blocks downloads; Copy works there
-$('dl').onclick=()=>{
-  const d=new Date(),a=document.createElement('a'),two=n=>String(n).padStart(2,'0');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
-  a.download=`wif-production-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+// A saved sheet is a .json file. It names the app so a shared file is easy to recognise; loading ignores those extra keys.
+const saved=()=>JSON.stringify({app:'WiF CE Production Manager',version:VERSION,...S},null,1);
+const today=()=>{const d=new Date(),two=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`};
+let dls;   // claude.ai's file saving, when the app runs there
+window.claude?.use?.('downloads').then(x=>dls=x,()=>{});
+$('save').onclick=async()=>{
+  const name=`WiF CE Production ${today()}.json`,data=saved();
+  if(window.claude){
+    if(!dls){toast('Saving files is not available here. Use Copy as text instead.');return}
+    try{await dls.save({filename:name,data});toast(`Saved ${name}.`)}
+    catch(e){if(e?.code==='rate_limited')toast('A save is already waiting for you to confirm.');else if(e?.code!=='declined')toast('The file could not be saved here. Use Copy as text instead.')}
+    return;
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast(`Saved ${name}.`);
 };
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);$('copy').textContent='Copied'}catch{$('code').select();$('copy').textContent='Press Ctrl+C'}setTimeout(()=>$('copy').textContent='Copy',2000)};
 function load(t){
-  let n;try{n=clean(JSON.parse(t))}catch{fail('That is not a saved sheet. Paste the whole text or pick a file saved from this app.');return}
+  let n;try{n=clean(JSON.parse(t))}catch{
+    if($('dfile').open)fail('That is not a saved sheet. Paste the whole text, as it was copied from this app.');
+    else toast('That file is not a sheet saved from this app.');
+    return}
   change(()=>{S=n});paintAll();$('dfile').close();toast('Sheet loaded.',true);
 }
 $('load').onclick=()=>load($('code').value);
 $('open').onclick=()=>$('pick').click();
 $('pick').onchange=async e=>{const f=e.target.files[0];if(f)load(await f.text());e.target.value=''};
+// A saved file can also be dropped anywhere on the app
+addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()});
+addEventListener('drop',async e=>{const f=e.dataTransfer?.files[0];if(!f)return;e.preventDefault();load(await f.text())});
 
 paintAll();
 }

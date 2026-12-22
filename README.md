@@ -4,7 +4,7 @@ Tracks who controls each resource, oil and factory in World in Flames Collector'
 
 Download [WiF CE Production Manager.html](WiF%20CE%20Production%20Manager.html) and open it in any modern browser. It is one self-contained file: no install, no internet connection needed.
 
-The sheet is saved in the browser as you work. Use **Save or load** to back it up or move it to another computer.
+The sheet is saved in the browser as you work. Use **Save file** to save it as a `.json` file you can back up or send to another player, who loads it with **Open file** or by dropping it onto the app. **Copy as text** does the same through copy and paste.
 
 Below the production sheets, the app compares Axis and Allied build points. Vichy France can count with either side or neither.
 
