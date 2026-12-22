@@ -76,6 +76,7 @@ table.grid{border-collapse:separate;border-spacing:0;margin-left:14px}
 /* production */
 #production{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 14px 30px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;max-width:1120px}
+.card.axis{grid-column-start:1}
 .card{border:2px solid var(--ink);background:var(--khaki);min-width:0}
 .card h2{display:flex;align-items:center;gap:8px;margin:0;padding:6px 14px 6px 8px;background:var(--c);color:var(--ci);font:700 16px/1.15 var(--display)}
 .card h2 .flag{width:30px;height:20px;flex:none}
@@ -242,7 +243,7 @@ dialog li{margin-bottom:5px} dialog ul{padding-left:20px;margin:0 0 10px}
 
 <script>
 {
-const VERSION='0.10.0', KEY='wif-production-manager';
+const VERSION='0.11.0', KEY='wif-production-manager';
 
 /* ---------- Data ---------- */
 // Order matches the workbook's drop-down list, with Vichy France (not in the workbook) after France. c/ci = header colour and its text, t = input tint.
@@ -412,7 +413,9 @@ const CELL={};document.querySelectorAll('.cell').forEach(b=>CELL[b.dataset.a]=b)
 CELL.B7.tabIndex=0;
 
 const ROWS=[['resources','Resources'],['oilAll','Oil'],['convoy','Convoy losses'],['saved','Saved oil',1],['oilBuild','Oil for build'],['blue','Blue factories'],['red','Red factories'],['factories','Total factories'],['points','Production points'],['factor','Production factor',.25],['bp','Produced BP'],['savedBP','Saved BPs',1],['cadre','Cadre BPs',1]];
-$('cards').innerHTML=POWERS.map(p=>`<article class="card" data-p="${p.id}" style="--c:${p.c};--ci:${p.ci};--t:${p.t}"><h2>${flag(p.id)}${p.name}</h2>`+
+// Allied tables first, then the Axis and Vichy France, which start a new row
+const CARD_ORDER=['CH','CW','FR','US','RU','GE','IT','JP','VF'];
+$('cards').innerHTML=CARD_ORDER.map(i=>P[i]).map(p=>`<article class="card${p.id==='GE'?' axis':''}" data-p="${p.id}" style="--c:${p.c};--ci:${p.ci};--t:${p.t}"><h2>${flag(p.id)}${p.name}</h2>`+
  ROWS.map(([k,l,st])=>k==='convoy'?`<div class="row in pair"><span>${l}</span><span class="two"><label>Res.</label><span class="spin"><input id="${p.id}-lostBasic" data-k="lostBasic" type="number" min="0" step="1" inputmode="numeric" aria-label="Resources lost to convoy attacks, ${p.name}"><button class="up" data-ud="1" tabindex="-1" aria-label="One more: Resources lost, ${p.name}"></button><button class="dn" data-ud="-1" tabindex="-1" aria-label="One fewer: Resources lost, ${p.name}"></button></span><label>Oil</label><span class="spin"><input id="${p.id}-lostOil" data-k="lostOil" type="number" min="0" step="1" inputmode="numeric" aria-label="Oil lost to convoy attacks, ${p.name}"><button class="up" data-ud="1" tabindex="-1" aria-label="One more: Oil lost, ${p.name}"></button><button class="dn" data-ud="-1" tabindex="-1" aria-label="One fewer: Oil lost, ${p.name}"></button></span></span></div>`
    :k==='factor'?`<div class="row in"><label for="${p.id}-factor">${l}</label><span class="step"><button data-step="-1" aria-label="Lower ${p.name} production factor">−</button><input id="${p.id}-factor" data-k="factor" type="number" min="0" step="${st}" inputmode="decimal"><button data-step="1" aria-label="Raise ${p.name} production factor">+</button></span></div>`
    :st?`<div class="row in"><label for="${p.id}-${k}">${l}</label><span class="spin"><input id="${p.id}-${k}" data-k="${k}" type="number" min="0" step="1" inputmode="numeric"><button class="up" data-ud="1" tabindex="-1" aria-label="One more: ${l}, ${p.name}"></button><button class="dn" data-ud="-1" tabindex="-1" aria-label="One fewer: ${l}, ${p.name}"></button></span></div>`
